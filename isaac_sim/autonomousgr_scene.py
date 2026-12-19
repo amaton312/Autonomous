@@ -71,8 +71,9 @@ from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdPhysics
 
 
 ROBOT_PRIM = "/World/Leatherback"
-LEFT_CAMERA = f"{ROBOT_PRIM}/Sensors/ZED2i/left_camera"
-RIGHT_CAMERA = f"{ROBOT_PRIM}/Sensors/ZED2i/right_camera"
+CHASSIS_PRIM = f"{ROBOT_PRIM}/Rigid_Bodies/Chassis"
+LEFT_CAMERA = f"{CHASSIS_PRIM}/Sensors/ZED2i/left_camera"
+RIGHT_CAMERA = f"{CHASSIS_PRIM}/Sensors/ZED2i/right_camera"
 OPTICAL_FRAME = "zed2i_left_camera_optical_frame"
 RTX_CAMERAS = []
 
@@ -171,8 +172,11 @@ def create_scene():
     light = UsdLux.DomeLight.Define(stage, "/World/DomeLight")
     light.CreateIntensityAttr(700.0)
 
-    UsdGeom.Xform.Define(stage, f"{ROBOT_PRIM}/Sensors")
-    zed = UsdGeom.Xform.Define(stage, f"{ROBOT_PRIM}/Sensors/ZED2i")
+    chassis = stage.GetPrimAtPath(CHASSIS_PRIM)
+    if not chassis or not chassis.HasAPI(UsdPhysics.RigidBodyAPI):
+        raise RuntimeError(f"Leatherback chassis rigid body is unavailable: {CHASSIS_PRIM}")
+    UsdGeom.Xform.Define(stage, f"{CHASSIS_PRIM}/Sensors")
+    zed = UsdGeom.Xform.Define(stage, f"{CHASSIS_PRIM}/Sensors/ZED2i")
     zed.AddTranslateOp().Set(Gf.Vec3d(8.8888, 0.0, 14.38112))
     create_camera(stage, LEFT_CAMERA, (0.20, 6.00, 0.20))
     create_camera(stage, RIGHT_CAMERA, (0.20, -6.00, 0.20))

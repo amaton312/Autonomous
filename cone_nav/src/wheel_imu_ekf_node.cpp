@@ -186,7 +186,7 @@ class WheelImuEkfNode final : public rclcpp::Node {
 
   void PublishDiagnostics() {
     diagnostic_msgs::msg::DiagnosticArray array;
-    array.header.stamp = now().to_msg();
+    array.header.stamp = now();
     diagnostic_msgs::msg::DiagnosticStatus status;
     status.name = "wheel_imu_ekf";
     status.hardware_id = "zed2i_and_wheel_encoder";
