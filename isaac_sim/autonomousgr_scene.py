@@ -67,7 +67,7 @@ from isaacsim.core.experimental.utils import stage as stage_utils
 from isaacsim.core.simulation_manager import SimulationManager
 from isaacsim.sensors.experimental.rtx import RtxCamera
 from isaacsim.storage.native import get_assets_root_path
-from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdPhysics
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics
 
 
 ROBOT_PRIM = "/World/Leatherback"
@@ -116,14 +116,18 @@ def create_camera(stage, path, translation):
 
 
 def create_cone(stage, name, x, y, color):
-    cone = UsdGeom.Cone.Define(stage, f"/World/Track/{name}")
-    cone.CreateAxisAttr("Z")
-    cone.CreateHeightAttr(0.35)
-    cone.CreateRadiusAttr(0.12)
-    cone.CreateDisplayColorAttr([Gf.Vec3f(*color)])
-    xform = UsdGeom.Xformable(cone.GetPrim())
-    xform.AddTranslateOp().Set(Gf.Vec3d(x, y, 0.175))
-    UsdPhysics.CollisionAPI.Apply(cone.GetPrim())
+    cone_path = f"/World/Track/{name}"
+    cone = UsdGeom.Xform.Define(stage, cone_path)
+    cone.AddTranslateOp().Set(Gf.Vec3d(x, y, 0.0))
+
+    # The FSDS mesh assets are Z-up, meter-scale, and have their origin at the base.
+    asset_path = Path(__file__).resolve().parent / "assets" / "cones" / f"{color}.usd"
+    model = UsdGeom.Xform.Define(stage, f"{cone_path}/Model")
+    model.GetPrim().GetReferences().AddReference(str(asset_path))
+    for prim in Usd.PrimRange(model.GetPrim()):
+        if prim.IsA(UsdGeom.Mesh):
+            UsdPhysics.CollisionAPI.Apply(prim)
+            UsdPhysics.MeshCollisionAPI.Apply(prim).CreateApproximationAttr("convexHull")
 
 
 def create_box_obstacle(stage, name, x, y, length, width, height, color):
@@ -185,10 +189,10 @@ def create_scene():
     center_offsets = (0.0, 0.05, 0.12, 0.20, 0.28, 0.35, 0.40)
     for index, offset in enumerate(center_offsets):
         x = 2.0 + index * 1.5
-        create_cone(stage, f"yellow_{index}", x, 0.75 + offset, (1.0, 0.8, 0.0))
-        create_cone(stage, f"blue_{index}", x, -0.75 + offset, (0.0, 0.2, 1.0))
-    create_cone(stage, "orange_start_left", 1.2, 0.35, (1.0, 0.25, 0.0))
-    create_cone(stage, "orange_start_right", 1.2, -0.35, (1.0, 0.25, 0.0))
+        create_cone(stage, f"yellow_{index}", x, 0.75 + offset, "yellow")
+        create_cone(stage, f"blue_{index}", x, -0.75 + offset, "blue")
+    create_cone(stage, "orange_start_left", 1.2, 0.35, "orange")
+    create_cone(stage, "orange_start_right", 1.2, -0.35, "orange")
     create_obstacle_scenario(stage)
 
 
