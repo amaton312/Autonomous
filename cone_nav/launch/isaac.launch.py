@@ -109,9 +109,9 @@ def generate_launch_description():
                 executable="static_transform_publisher",
                 name="base_to_isaac_left_optical_tf",
                 arguments=[
-                    "--x", "0.20",
+                    "--x", "0.090888",
                     "--y", "0.06",
-                    "--z", "0.20",
+                    "--z", "0.1458112",
                     "--qx", "0.5",
                     "--qy", "-0.5",
                     "--qz", "0.5",

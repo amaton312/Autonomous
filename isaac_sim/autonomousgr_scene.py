@@ -172,9 +172,10 @@ def create_scene():
     light.CreateIntensityAttr(700.0)
 
     UsdGeom.Xform.Define(stage, f"{ROBOT_PRIM}/Sensors")
-    UsdGeom.Xform.Define(stage, f"{ROBOT_PRIM}/Sensors/ZED2i")
-    create_camera(stage, LEFT_CAMERA, (0.20, 0.06, 0.20))
-    create_camera(stage, RIGHT_CAMERA, (0.20, -0.06, 0.20))
+    zed = UsdGeom.Xform.Define(stage, f"{ROBOT_PRIM}/Sensors/ZED2i")
+    zed.AddTranslateOp().Set(Gf.Vec3d(8.8888, 0.0, 14.38112))
+    create_camera(stage, LEFT_CAMERA, (0.20, 6.00, 0.20))
+    create_camera(stage, RIGHT_CAMERA, (0.20, -6.00, 0.20))
 
     UsdGeom.Xform.Define(stage, "/World/Track")
     center_offsets = (0.0, 0.05, 0.12, 0.20, 0.28, 0.35, 0.40)
