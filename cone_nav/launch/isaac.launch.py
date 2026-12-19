@@ -1,6 +1,6 @@
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -13,6 +13,7 @@ def generate_launch_description():
     engine_path = LaunchConfiguration("engine_path")
     rviz_config = LaunchConfiguration("rviz_config")
     drive_enabled = LaunchConfiguration("drive_enabled")
+    manual_drive = LaunchConfiguration("manual_drive")
     avoidance_enabled = LaunchConfiguration("avoidance_enabled")
     avoidance_shadow_mode = LaunchConfiguration("avoidance_shadow_mode")
     depth_mode = LaunchConfiguration("depth_mode")
@@ -74,6 +75,11 @@ def generate_launch_description():
                 "drive_enabled",
                 default_value="false",
                 description="Arm Ackermann output. Keep false until sensor/TF checks pass.",
+            ),
+            DeclareLaunchArgument(
+                "manual_drive",
+                default_value="false",
+                description="Disable autonomous drive publishers for simulator keyboard driving.",
             ),
             DeclareLaunchArgument("enable_rviz", default_value="true"),
             DeclareLaunchArgument("avoidance_enabled", default_value="true"),
@@ -225,6 +231,7 @@ def generate_launch_description():
                 package="cone_nav",
                 executable="pure_pursuit_node",
                 name="pure_pursuit_node",
+                condition=UnlessCondition(manual_drive),
                 output="screen",
                 parameters=common_parameters,
                 remappings=[("/drive", "/drive_candidate")],
@@ -233,6 +240,7 @@ def generate_launch_description():
                 package="cone_nav",
                 executable="drive_safety_node",
                 name="drive_safety_node",
+                condition=UnlessCondition(manual_drive),
                 output="screen",
                 parameters=common_parameters,
             ),

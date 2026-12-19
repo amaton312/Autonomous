@@ -164,6 +164,7 @@ install(PROGRAMS
   cone_nav/path_planner_node.py
   cone_nav/obstacle_avoidance_node.py
   cone_nav/cone_overlay_node.py
+  cone_nav/isaac_keyboard_drive_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
