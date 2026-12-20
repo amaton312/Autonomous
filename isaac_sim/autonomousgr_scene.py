@@ -8,6 +8,7 @@ registered-left depth, a starter cone corridor, ROS 2 publishers, and the
 """
 
 import argparse
+import csv
 import os
 from pathlib import Path
 
@@ -186,13 +187,13 @@ def create_scene():
     create_camera(stage, RIGHT_CAMERA, (0.20, -6.00, 0.20))
 
     UsdGeom.Xform.Define(stage, "/World/Track")
-    center_offsets = (0.0, 0.05, 0.12, 0.20, 0.28, 0.35, 0.40)
-    for index, offset in enumerate(center_offsets):
-        x = 2.0 + index * 1.5
-        create_cone(stage, f"yellow_{index}", x, 0.75 + offset, "yellow")
-        create_cone(stage, f"blue_{index}", x, -0.75 + offset, "blue")
-    create_cone(stage, "orange_start_left", 1.2, 0.35, "orange")
-    create_cone(stage, "orange_start_right", 1.2, -0.35, "orange")
+    track_path = Path(__file__).resolve().parent / "tracks/track2.csv"
+    with open(track_path, mode='r', newline='', encoding='utf-8') as f:
+        reader = csv.reader(f)
+        for i, row in enumerate(reader):
+            color = "orange" if row[0] == "big_orange" else row[0]
+            create_cone(stage, f"cone{i}", float(row[1]), float(row[2]), color)
+
     create_obstacle_scenario(stage)
 
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import math
+from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 import message_filters
@@ -12,6 +13,14 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 
 Point2 = Tuple[float, float]
+
+
+@dataclass
+class Plan:
+    pairs: List[Tuple[Point2, Point2]]
+    midpoints: List[Point2]
+    control_points: List[Point2]
+    waypoints: List[Point2]
 
 
 def _pose_to_xy(pose: Pose) -> Point2:
@@ -75,12 +84,14 @@ def _catmull_rom_spline(points: Sequence[Point2], samples_per_segment: int) -> L
     return smoothed
 
 
-def _greedy_midpoints(left: Sequence[Point2], right: Sequence[Point2]) -> List[Point2]:
+def _greedy_pairs(
+    left: Sequence[Point2], right: Sequence[Point2]
+) -> List[Tuple[Point2, Point2]]:
     if not left or not right:
         return []
 
     unused_right = list(right)
-    midpoints: List[Point2] = []
+    pairs: List[Tuple[Point2, Point2]] = []
     for left_point in left:
         if not unused_right:
             break
@@ -92,15 +103,9 @@ def _greedy_midpoints(left: Sequence[Point2], right: Sequence[Point2]) -> List[P
             ),
         )
         right_point = unused_right.pop(nearest_idx)
-        midpoints.append(
-            (
-                0.5 * (left_point[0] + right_point[0]),
-                0.5 * (left_point[1] + right_point[1]),
-            )
-        )
+        pairs.append((left_point, right_point))
 
-    midpoints.sort(key=lambda point: (point[0], _distance(point)))
-    return midpoints
+    return pairs
 
 
 class PathPlannerNode(Node):
@@ -164,8 +169,8 @@ class PathPlannerNode(Node):
         self.latest_right = sorted((_pose_to_xy(pose) for pose in right_msg.poses), key=_distance)
 
     def _publish_timer(self) -> None:
-        waypoints = self._compute_waypoints(self.latest_left, self.latest_right)
-        if not waypoints:
+        plan = self._compute_plan(self.latest_left, self.latest_right)
+        if plan is None:
             now = self.get_clock().now()
             hold_last_path = (
                 self.last_path is not None
@@ -185,38 +190,42 @@ class PathPlannerNode(Node):
                 self.last_path = None
                 self.last_markers = None
                 self.path_pub.publish(self._build_path([]))
-                self.marker_pub.publish(self._clear_markers())
+                self.marker_pub.publish(self._build_markers(None))
             return
 
-        path = self._build_path(waypoints)
-        markers = self._build_markers(waypoints)
+        path = self._build_path(plan.waypoints)
+        markers = self._build_markers(plan)
         self.last_path = path
         self.last_markers = markers
         self.last_valid_path_time = self.get_clock().now()
         self.path_pub.publish(path)
         self.marker_pub.publish(markers)
 
-    def _compute_waypoints(self, left: Sequence[Point2], right: Sequence[Point2]) -> List[Point2]:
+    def _compute_plan(self, left: Sequence[Point2], right: Sequence[Point2]) -> Optional[Plan]:
         total_cones = len(left) + len(right)
         if total_cones < self.min_cones_to_plan:
-            return []
+            return None
 
+        pairs = []
         if left and right:
-            midpoints = _greedy_midpoints(left, right)
+            pairs = _greedy_pairs(left, right)
+            midpoints = [
+                (0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])) for a, b in pairs
+            ]
         elif left:
             midpoints = [(point[0], point[1] - self.track_half_width) for point in left]
         else:
             midpoints = [(point[0], point[1] + self.track_half_width) for point in right]
 
         if not midpoints:
-            return []
+            return None
 
         midpoints = sorted(midpoints, key=lambda point: (point[0], _distance(point)))
-        midpoints = _rolling_average(midpoints, self.path_smoothing_window)
-        if midpoints[0] != (0.0, 0.0):
-            midpoints = [(0.0, 0.0)] + midpoints
-        smoothed = _catmull_rom_spline(midpoints, self.spline_samples_per_segment)
-        return smoothed
+        control_points = _rolling_average(midpoints, self.path_smoothing_window)
+        if control_points[0] != (0.0, 0.0):
+            control_points = [(0.0, 0.0)] + control_points
+        waypoints = _catmull_rom_spline(control_points, self.spline_samples_per_segment)
+        return Plan(pairs, midpoints, control_points, waypoints)
 
     def _build_path(self, waypoints: Sequence[Point2]) -> Path:
         stamp = self.get_clock().now().to_msg()
@@ -237,36 +246,35 @@ class PathPlannerNode(Node):
 
         return path
 
-    def _build_markers(self, waypoints: Sequence[Point2]) -> MarkerArray:
+    def _build_markers(self, plan: Optional[Plan]) -> MarkerArray:
         stamp = self.get_clock().now().to_msg()
-        markers = MarkerArray()
+        markers = self._clear_markers()
 
-        clear = Marker()
-        clear.action = Marker.DELETEALL
-        markers.markers.append(clear)
+        def add_points(namespace, marker_type, points, color, size, z):
+            if not points:
+                return
+            marker = Marker()
+            marker.header.stamp = stamp
+            marker.header.frame_id = self.base_frame
+            marker.ns = namespace
+            marker.id = 0
+            marker.type = marker_type
+            marker.action = Marker.ADD
+            marker.scale.x = marker.scale.y = marker.scale.z = size
+            marker.color.r, marker.color.g, marker.color.b = color
+            marker.color.a = 1.0
+            marker.pose.orientation.w = 1.0
+            marker.points = [Point(x=x, y=y, z=z) for x, y in points]
+            markers.markers.append(marker)
 
-        line = Marker()
-        line.header.stamp = stamp
-        line.header.frame_id = self.base_frame
-        line.ns = "centerline"
-        line.id = 0
-        line.type = Marker.LINE_STRIP
-        line.action = Marker.ADD
-        line.scale.x = 0.06
-        line.color.r = 0.0
-        line.color.g = 1.0
-        line.color.b = 0.0
-        line.color.a = 1.0
-        line.pose.orientation.w = 1.0
-
-        for x, y in waypoints:
-            point = Point()
-            point.x = x
-            point.y = y
-            point.z = 0.03
-            line.points.append(point)
-
-        markers.markers.append(line)
+        add_points("left_cones", Marker.SPHERE_LIST, self.latest_left, (1.0, 0.8, 0.0), 0.18, 0.08)
+        add_points("right_cones", Marker.SPHERE_LIST, self.latest_right, (0.0, 0.4, 1.0), 0.18, 0.08)
+        if plan is not None:
+            pair_points = [point for pair in plan.pairs for point in pair]
+            add_points("cone_pairs", Marker.LINE_LIST, pair_points, (0.55, 0.55, 0.55), 0.025, 0.02)
+            add_points("raw_midpoints", Marker.SPHERE_LIST, plan.midpoints, (1.0, 0.2, 0.6), 0.12, 0.07)
+            add_points("centerline", Marker.LINE_STRIP, plan.waypoints, (0.0, 1.0, 0.0), 0.06, 0.03)
+            add_points("spline_control_points", Marker.SPHERE_LIST, plan.control_points, (1.0, 1.0, 1.0), 0.15, 0.12)
         return markers
 
     @staticmethod
