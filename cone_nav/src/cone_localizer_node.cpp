@@ -166,9 +166,9 @@ private:
       cone.z = point_base.point.z;
       cone.class_id = class_id;
 
-      if (class_id == 1) {
+      if (class_id == 0) {
         mergeCone(left, cone);
-      } else if (class_id == 0) {
+      } else if (class_id == 1) {
         mergeCone(right, cone);
       } else if (class_id == 2) {
         mergeCone(orange, cone);
@@ -277,8 +277,8 @@ private:
     markers.markers.push_back(clear);
 
     int id = 0;
-    appendMarkers(markers, left, id, "yellow_cones", stamp, 1.0, 0.9, 0.0, 0.22);
-    appendMarkers(markers, right, id, "blue_cones", stamp, 0.0, 0.25, 1.0, 0.22);
+    appendMarkers(markers, left, id, "blue_cones", stamp, 0.0, 0.25, 1.0, 0.22);
+    appendMarkers(markers, right, id, "yellow_cones", stamp, 1.0, 0.9, 0.0, 0.22);
     appendMarkers(markers, orange, id, "orange_cones", stamp, 1.0, 0.35, 0.0, 0.32);
     return markers;
   }

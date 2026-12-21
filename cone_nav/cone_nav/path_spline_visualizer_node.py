@@ -82,7 +82,7 @@ def render_plan(points, waiting=False):
 
     left = finite(points.get("left_cones", []))
     right = finite(points.get("right_cones", []))
-    for group, color in ((left, YELLOW), (right, BLUE)):
+    for group, color in ((left, BLUE), (right, YELLOW)):
         for point in group:
             cv2.circle(frame, pixel(point), 7, color, -1, cv2.LINE_AA)
             cv2.circle(frame, pixel(point), 7, BACKGROUND, 1, cv2.LINE_AA)
@@ -127,8 +127,8 @@ def render_plan(points, waiting=False):
         text("Path available", (legend_x, 83), SPLINE, size=0.58)
 
     legend = [
-        (YELLOW, f"Planner left ({len(left)})"),
-        (BLUE, f"Planner right ({len(right)})"),
+        (BLUE, f"Planner left ({len(left)})"),
+        (YELLOW, f"Planner right ({len(right)})"),
         (PAIR, f"Matched pairs ({len(pairs) // 2})"),
         (MIDPOINT, f"Raw midpoint / offset ({len(midpoints)})"),
         (KNOT, f"Spline knots ({len(knots)})"),

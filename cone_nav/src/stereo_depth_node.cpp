@@ -51,13 +51,13 @@ public:
       [this](sensor_msgs::msg::CameraInfo::SharedPtr msg) {
         fx_ = msg->k[0];
       });
-    right_info_sub_ = create_subscription<sensor_msgs::msg::CameraInfo>(
-      get_parameter("sim_right_camera_info_topic").as_string(), rclcpp::SensorDataQoS(),
-      [this](sensor_msgs::msg::CameraInfo::SharedPtr msg) {
-        if (std::abs(msg->p[0]) > 1e-6 && std::abs(msg->p[3]) > 1e-6) {
-          baseline_ = std::abs(msg->p[3] / msg->p[0]);
-        }
-      });
+    // right_info_sub_ = create_subscription<sensor_msgs::msg::CameraInfo>(
+    //   get_parameter("sim_right_camera_info_topic").as_string(), rclcpp::SensorDataQoS(),
+    //   [this](sensor_msgs::msg::CameraInfo::SharedPtr msg) {
+    //     if (std::abs(msg->p[0]) > 1e-6 && std::abs(msg->p[3]) > 1e-6) {
+    //       baseline_ = std::abs(msg->p[3] / msg->p[0]);
+    //     }
+    //   });
 
     left_sub_.subscribe(
       this, get_parameter("sim_image_topic").as_string(), rmw_qos_profile_sensor_data);

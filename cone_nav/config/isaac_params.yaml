@@ -28,7 +28,7 @@
     drive_enabled: false
     path_timeout_sec: 0.5
 
-    path_smoothing_window: 5
+    path_smoothing_window: 1
     min_cones_to_plan: 2
     publish_rate_hz: 30.0
     path_hold_timeout_sec: 0.25

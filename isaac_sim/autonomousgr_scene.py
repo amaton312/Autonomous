@@ -187,7 +187,7 @@ def create_scene():
     create_camera(stage, RIGHT_CAMERA, (0.20, -6.00, 0.20))
 
     UsdGeom.Xform.Define(stage, "/World/Track")
-    track_path = Path(__file__).resolve().parent / "tracks/track2.csv"
+    track_path = Path(__file__).resolve().parent / "tracks/track_large.csv"
     with open(track_path, mode='r', newline='', encoding='utf-8') as f:
         reader = csv.reader(f)
         for i, row in enumerate(reader):
