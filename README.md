@@ -31,13 +31,15 @@ Obstacle grid + freshness + braking envelope ---------------------------+
 Core nodes:
 
 - `cone_detector_node`: TensorRT/CUDA cone detection.
-- `cone_localizer_node`: registered-depth projection into `base_link`.
-- `path_planner_node.py`: Delaunay/greedy cone pairing and spline-smoothed nominal centerline.
+- `cone_localizer_node`: estimates 3D cone positions from registered depth and camera intrinsics, then transforms them into `base_link`.
+- `path_planner_node.py`: greedy cone pairing, midpoint generation, and Catmull-Rom spline interpolation.
 - `depth_obstacle_node`: ground/hood filtering, point projection, grid inflation, and `/obstacles/local_grid`.
 - `obstacle_avoidance_node.py`: laterally shifted paths constrained by obstacles and cone boundaries.
 - `pure_pursuit_node`: steering and speed generation on `/drive_candidate`.
 - `drive_safety_node`: sole `/drive` publisher; stops or limits speed using obstacle clearance and data freshness.
 - `stereo_depth_node`: optional OpenCV SGBM depth generation for Isaac stereo qualification.
+- `cone_overlay_node.py`: camera view with YOLO bounding boxes + confidence on `/debug/cone_overlay`.
+- `path_spline_visualizer_node.py`: renders the planner's spline on `/debug/path_spline`.
 
 The externally important contracts remain:
 
@@ -217,6 +219,27 @@ rate to `15`. The detector still uses a `640x640`, batch-1 TensorRT input.
 
 Available scenarios are `clear`, `center`, `right`, `narrow`, and `blocked`.
 
+#### Track setup
+
+Isaac loads a headerless CSV from `isaac_sim/tracks/`. The current scene uses
+`track_large.csv`, which has cones generated twice as frequently along the track compared to the other 3 tracks. Each row represents one cone in world coordinates.
+
+
+The scene reads the first three columns as cone color, X position in meters,
+and Y position in meters. The remaining FSDS CSV fields are ignored. Supported
+colors are `blue`, `yellow`, `orange`, and `big_orange`; `big_orange` uses the
+orange cone asset. The corresponding USD assets are found in
+`isaac_sim/assets/cones/`.
+
+
+The obstacle scenario is independent of the track CSV. The default `center`
+scenario places a red obstacle ahead of the vehicle. For cone-only testing,
+start the simulator with a clear track:
+
+```bash
+ENABLE_LIVESTREAM=0 ./isaac_sim/run_brev.sh --obstacle-scenario clear
+```
+
 ### 2. Start the autonomy stack disarmed
 
 In another terminal on the same host:
@@ -246,6 +269,40 @@ ros2 launch cone_nav isaac.launch.py depth_mode:=stereo
 ```
 
 Use ground truth to validate navigation and stereo mode to expose calibration, texture, correspondence, and dropout problems. The vehicle uses the ZED SDK's stereo-derived registered depth.
+
+### Visualization
+
+With Isaac and the autonomy stack running, source the ROS environment in each
+of three separate host terminals, then run the camera overlay, spline
+visualizer, and web video server respectively:
+
+```bash
+ros2 run cone_nav cone_overlay_node.py
+```
+
+```bash
+ros2 run cone_nav path_spline_visualizer_node.py
+```
+
+```bash
+ros2 run web_video_server web_video_server --ros-args -p address:=127.0.0.1
+```
+
+The spline visualizer shows blue left cones, yellow right cones, gray matched
+pairs, pink raw midpoints, numbered white control points, and the green
+nominal spline before obstacle avoidance. Both visualizers publish ROS images
+and work with headless Isaac.
+
+When running on Brev, establish an SSH tunnel from the workstation to the
+web video server. This example assumes an instance named `isaac`:
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 isaac
+```
+
+Open the [camera overlay](http://localhost:8080/stream_viewer?topic=/debug/cone_overlay&qos_profile=sensor_data)
+and [path spline](http://localhost:8080/stream_viewer?topic=/debug/path_spline&qos_profile=sensor_data)
+in a browser.
 
 ### 4. Verify, then arm
 
